@@ -14,30 +14,24 @@ import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.IOException;
 
-import de.robv.android.xposed.XC_MethodHook;
-import de.robv.android.xposed.XposedBridge;
-import de.robv.android.xposed.XposedHelpers;
-import de.robv.android.xposed.callbacks.XC_LoadPackage;
-import io.github.chipppppppppp.lime.LimeOptions;
+import io.github.chipppppppppp.lime.HookEnv;
 import io.github.chipppppppppp.lime.R;
 
 public class KeepUnread implements IHook {
     static boolean keepUnread = false;
 
     @Override
-    public void hook(LimeOptions limeOptions, XC_LoadPackage.LoadPackageParam loadPackageParam) throws Throwable {
-        if (limeOptions.removeKeepUnread.checked) return;
+    public void hook(HookEnv env) throws Throwable {
+        if (env.options.removeKeepUnread.checked) return;
 
-        XposedBridge.hookAllConstructors(
-                loadPackageParam.classLoader.loadClass("jp.naver.line.android.common.view.listview.PopupListView"),
-                new XC_MethodHook() {
-                    @Override
-                    protected void afterHookedMethod(MethodHookParam param) throws Throwable {
-                        ViewGroup viewGroup = (ViewGroup) param.thisObject;
+        env.hookAllConstructors(
+                env.findClass("jp.naver.line.android.common.view.listview.PopupListView"),
+                chain -> {
+                        Object result = chain.proceed();
+                        ViewGroup viewGroup = (ViewGroup) chain.getThisObject();
                         Context context = viewGroup.getContext();
-                        context.getApplicationContext().createPackageContext(Constants.MODULE_NAME, Context.CONTEXT_IGNORE_SECURITY);
 
-                        Context moduleContext = context.getApplicationContext().createPackageContext(Constants.MODULE_NAME, Context.CONTEXT_IGNORE_SECURITY);
+                        Context moduleContext = env.moduleContext();
                         String textKeepUnread = moduleContext.getResources().getString(R.string.switch_keep_unread);
 
                         keepUnread = readStateFromFile(context);
@@ -78,7 +72,7 @@ public class KeepUnread implements IHook {
                         container.addView(switchView, switchParams);
 
                         ((ListView) viewGroup.getChildAt(0)).addFooterView(container);
-                    }
+                        return result;
                 }
         );
         // MARK_AS_READ_HOOK (na3.e$d#run) removed in 26.x; hook disabled.

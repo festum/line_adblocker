@@ -5,111 +5,87 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.webkit.WebView;
 
-
-import de.robv.android.xposed.XC_MethodHook;
-import de.robv.android.xposed.XposedBridge;
-import de.robv.android.xposed.XposedHelpers;
-
-
-import de.robv.android.xposed.callbacks.XC_LoadPackage;
-import io.github.chipppppppppp.lime.LimeOptions;
+import io.github.chipppppppppp.lime.HookEnv;
 
 public class RemoveAds implements IHook {
 
-    static void hookAdFacade(XC_LoadPackage.LoadPackageParam lp) {
+    static void hookAdFacade(HookEnv env) {
         try {
-            Class<?> impl = lp.classLoader.loadClass("k03.b");
-            XposedBridge.hookAllMethods(impl, "a", new XC_MethodHook() {
-                @Override
-                protected void beforeHookedMethod(MethodHookParam param) throws Throwable {
-                    param.setResult(null);
-                }
-            });
-            XposedBridge.hookAllMethods(impl, "b", new XC_MethodHook() {
-                @Override
-                protected void beforeHookedMethod(MethodHookParam param) throws Throwable {
-                    param.setResult(null);
-                }
-            });
+            Class<?> impl = env.findClass("k03.b");
+            env.hookAllMethods(impl, "a", chain -> null);
+            env.hookAllMethods(impl, "b", chain -> null);
         } catch (Throwable ignored) {
             // Ad facade not present in this LINE build; other hooks stay intact.
         }
     }
 
     @Override
-    public void hook(LimeOptions limeOptions, XC_LoadPackage.LoadPackageParam loadPackageParam) throws Throwable {
-        if (!limeOptions.removeAds.checked) return;
-        hookAdFacade(loadPackageParam);
+    public void hook(HookEnv env) throws Throwable {
+        if (!env.options.removeAds.checked) return;
+        hookAdFacade(env);
 
-        XposedHelpers.findAndHookMethod(
-                loadPackageParam.classLoader.loadClass("com.linecorp.line.admolin.smartch.v2.view.SmartChannelViewLayout"),
+        env.hookMethod(
+                env.findClass("com.linecorp.line.admolin.smartch.v2.view.SmartChannelViewLayout"),
                 "dispatchDraw",
-                Canvas.class,
-                new XC_MethodHook() {
-                    @Override
-                    protected void beforeHookedMethod(MethodHookParam param) throws Throwable {
-                        ((View) ((View) param.thisObject).getParent()).setVisibility(View.GONE);
-                    }
+                new Class<?>[]{Canvas.class},
+                chain -> {
+                    ((View) ((View) chain.getThisObject()).getParent()).setVisibility(View.GONE);
+                    return chain.proceed();
                 }
         );
 
-        XposedHelpers.findAndHookMethod(
-                loadPackageParam.classLoader.loadClass("com.linecorp.line.ladsdk.ui.common.view.lifecycle.LadAdView"),
+        env.hookMethod(
+                env.findClass("com.linecorp.line.ladsdk.ui.common.view.lifecycle.LadAdView"),
                 "onAttachedToWindow",
-                new XC_MethodHook() {
-                    @Override
-                    protected void beforeHookedMethod(MethodHookParam param) throws Throwable {
-                        View view = (View) ((View) param.thisObject).getParent().getParent();
-                        ViewGroup.LayoutParams layoutParams = view.getLayoutParams();
-                        layoutParams.height = 0;
-                        view.setLayoutParams(layoutParams);
-                        view.setVisibility(View.GONE);
-                    }
+                new Class<?>[0],
+                chain -> {
+                    View view = (View) ((View) chain.getThisObject()).getParent().getParent();
+                    ViewGroup.LayoutParams layoutParams = view.getLayoutParams();
+                    layoutParams.height = 0;
+                    view.setLayoutParams(layoutParams);
+                    view.setVisibility(View.GONE);
+                    return chain.proceed();
                 }
         );
 
-        XposedHelpers.findAndHookMethod(
+        env.hookMethod(
                 ViewGroup.class,
                 "addView",
-                View.class,
-                ViewGroup.LayoutParams.class,
-                new XC_MethodHook() {
-                    @Override
-                    protected void afterHookedMethod(MethodHookParam param) throws Throwable {
-                        View view = (View) param.args[0];
-                        String className = view.getClass().getName();
-                        if (className.contains("Ad")) {
-                            view.setVisibility(View.GONE);
-                        }
+                new Class<?>[]{View.class, ViewGroup.LayoutParams.class},
+                chain -> {
+                    Object result = chain.proceed();
+                    View view = (View) chain.getArg(0);
+                    String className = view.getClass().getName();
+                    if (className.contains("Ad")) {
+                        view.setVisibility(View.GONE);
                     }
+                    return result;
                 }
         );
 
-        XposedHelpers.findAndHookMethod(
-                loadPackageParam.classLoader.loadClass(Constants.WEBVIEW_CLIENT_HOOK.className),
+        env.hookMethod(
+                env.findClass(Constants.WEBVIEW_CLIENT_HOOK.className),
                 Constants.WEBVIEW_CLIENT_HOOK.methodName,
-                WebView.class,
-                String.class,
-                new XC_MethodHook() {
-                    @Override
-                    protected void afterHookedMethod(MethodHookParam param) throws Throwable {
-                        WebView webView = (WebView) param.args[0];
-                        webView.evaluateJavascript("(() => {\n" +
-                                "    const observer = new MutationObserver(mutations => {\n" +
-                                "        mutations.forEach(mutation => {\n" +
-                                "            mutation.addedNodes.forEach(node => {\n" +
-                                "                if (!node.querySelectorAll) return;\n" +
-                                "                node.querySelectorAll('.ad_wrap, .lc__ad_root, .lc__ad_element').forEach(ad => ad.remove());\n" +
-                                "            });\n" +
-                                "        });\n" +
-                                "    });\n" +
-                                "    const config = {\n" +
-                                "        childList: true,\n" +
-                                "        subtree: true\n" +
-                                "    };\n" +
-                                "    observer.observe(document.body, config);\n" +
-                                "})();", null);
-                    }
+                new Class<?>[]{WebView.class, String.class},
+                chain -> {
+                    Object result = chain.proceed();
+                    WebView webView = (WebView) chain.getArg(0);
+                    webView.evaluateJavascript("(() => {\n" +
+                            "    const observer = new MutationObserver(mutations => {\n" +
+                            "        mutations.forEach(mutation => {\n" +
+                            "            mutation.addedNodes.forEach(node => {\n" +
+                            "                if (!node.querySelectorAll) return;\n" +
+                            "                node.querySelectorAll('.ad_wrap, .lc__ad_root, .lc__ad_element').forEach(ad => ad.remove());\n" +
+                            "            });\n" +
+                            "        });\n" +
+                            "    });\n" +
+                            "    const config = {\n" +
+                            "        childList: true,\n" +
+                            "        subtree: true\n" +
+                            "    };\n" +
+                            "    observer.observe(document.body, config);\n" +
+                            "})();", null);
+                    return result;
                 }
         );
     }
