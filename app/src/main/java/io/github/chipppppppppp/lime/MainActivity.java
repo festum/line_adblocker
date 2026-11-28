@@ -34,11 +34,15 @@ public class MainActivity extends Activity {
         // content is not drawn behind it (the window insets below handle the system bars).
         if (getActionBar() != null) getActionBar().hide();
 
-        SharedPreferences prefs;
-        try {
-            prefs = getSharedPreferences("options", MODE_WORLD_READABLE);
-        } catch (SecurityException e) {
-            showModuleNotEnabledAlert();
+        SharedPreferences prefs = LimeApplication.remotePreferences("options");
+        if (prefs == null) {
+            if (LimeApplication.hasFrameworkService()) {
+                showModuleNotEnabledAlert();
+                return;
+            }
+            LimeApplication.addServiceStateListener(service -> {
+                if (service != null) recreate();
+            });
             return;
         }
 

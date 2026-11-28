@@ -13,10 +13,6 @@ public class Utils {
         return Math.round((float) dp * density);
     }
 
-    // Module string resources only resolve once the module APK has been added to the
-    // host app's AssetManager. That can fail (stale path, merged-resource layout), and a
-    // thrown Resources.NotFoundException here aborts the caller mid-build - the settings
-    // screen then loses the control it was constructing. Return a readable fallback instead.
     public static CharSequence str(Context context, int id, String fallback) {
         try {
             return context.getResources().getText(id);
@@ -33,11 +29,6 @@ public class Utils {
         mAddAddAssertPath.invoke(context.getResources().getAssets(), path);
     }
 
-    // LSPosed hands the module a startup path captured at zygote init. It goes stale
-    // whenever the module APK is reinstalled while LINE keeps running, and reuse then
-    // throws IOException and aborts whatever was being built. Prefer the path the
-    // package manager currently reports, and fall back to the startup value only if
-    // that lookup fails.
     private static String resolveModulePath(Context context) {
         try {
             String live = context.getPackageManager()
@@ -45,9 +36,6 @@ public class Utils {
                     .sourceDir;
             if (live != null && new java.io.File(live).exists()) return live;
         } catch (Throwable ignored) {
-        }
-        if (Main.modulePath != null && new java.io.File(Main.modulePath).exists()) {
-            return Main.modulePath;
         }
         return null;
     }

@@ -23,25 +23,20 @@ import android.widget.ScrollView;
 import android.widget.Switch;
 import android.widget.Toast;
 
-import de.robv.android.xposed.XC_MethodHook;
-import de.robv.android.xposed.XposedBridge;
-import de.robv.android.xposed.callbacks.XC_LoadPackage;
+import io.github.chipppppppppp.lime.HookEnv;
 import io.github.chipppppppppp.lime.LimeOptions;
-import io.github.chipppppppppp.lime.Main;
 import io.github.chipppppppppp.lime.R;
 import io.github.chipppppppppp.lime.Utils;
 
 public class EmbedOptions implements IHook {
     @Override
-    public void hook(LimeOptions limeOptions, XC_LoadPackage.LoadPackageParam loadPackageParam) throws Throwable {
-        if (Main.xModulePrefs.getBoolean("unembed_options", false)) return;
-        XposedBridge.hookAllMethods(
-                loadPackageParam.classLoader.loadClass("com.linecorp.line.settings.main.LineUserMainSettingsFragment"),
+    public void hook(HookEnv env) throws Throwable {
+        if (env.api.getRemotePreferences("options").getBoolean("unembed_options", false)) return;
+        env.hookAllMethods(
+                env.findClass("com.linecorp.line.settings.main.LineUserMainSettingsFragment"),
                 "onViewCreated",
-                new XC_MethodHook() {
-                    @Override
-                    protected void beforeHookedMethod(MethodHookParam param) throws Throwable {
-                        ViewGroup root = ((ViewGroup) param.args[0]);
+                chain -> {
+                        ViewGroup root = ((ViewGroup) chain.getArg(0));
                         Context context = root.getContext();
                         // LINE 15+/26 settings screen dropped "header_root"; anchor on the settings
                         // list (falls back to the fragment root) so the LIME button still appears.
@@ -50,7 +45,8 @@ public class EmbedOptions implements IHook {
                         if (anchor == null) anchor = root;
                         Utils.addModuleAssetPath(context);
 
-                        SharedPreferences prefs = context.getSharedPreferences(Constants.MODULE_NAME + "-options", Context.MODE_PRIVATE);
+                        SharedPreferences prefs = env.hostPreferences();
+                        final CharSequence restartingText = Utils.str(env.moduleContext(), R.string.restarting, "Restarting");
 
                         LinearLayout layout = new LinearLayout(context);
                         layout.setLayoutParams(new LinearLayout.LayoutParams(
@@ -60,7 +56,7 @@ public class EmbedOptions implements IHook {
                         layout.setPadding(Utils.dpToPx(20, context), Utils.dpToPx(20, context), Utils.dpToPx(20, context), Utils.dpToPx(20, context));
 
                         Switch switchRedirectWebView = null;
-                        for (LimeOptions.Option option : limeOptions.options) {
+                        for (LimeOptions.Option option : env.options.options) {
                             final String name = option.name;
 
                             Switch switchView = new Switch(context);
@@ -70,11 +66,8 @@ public class EmbedOptions implements IHook {
                             params.topMargin = Utils.dpToPx(20, context);
                             switchView.setLayoutParams(params);
                             try {
-                                switchView.setText(option.id);
-                            } catch (android.content.res.Resources.NotFoundException e) {
-                                // Module resources are not merged into LINE; if addAssetPath
-                                // failed the label id is unresolvable. Fall back to the option key
-                                // so the row still renders instead of aborting the whole screen.
+                                switchView.setText(env.moduleContext().getText(option.id));
+                            } catch (Throwable t) {
                                 switchView.setText(name);
                             }
                             switchView.setChecked(option.checked);
@@ -88,7 +81,7 @@ public class EmbedOptions implements IHook {
                                         switchView.setEnabled(false);
                                     }
                                 });
-                                switchView.setEnabled(limeOptions.redirectWebView.checked);
+                                switchView.setEnabled(env.options.redirectWebView.checked);
                             }
 
                             layout.addView(switchView);
@@ -131,7 +124,7 @@ public class EmbedOptions implements IHook {
                             buttonLayout.setOrientation(LinearLayout.HORIZONTAL);
 
                             Button copyButton = new Button(context);
-                            copyButton.setText(Utils.str(context, R.string.button_copy, "Copy"));
+                            copyButton.setText(Utils.str(env.moduleContext(), R.string.button_copy, "Copy"));
                             copyButton.setOnClickListener(new View.OnClickListener() {
                                 @Override
                                 public void onClick(View v) {
@@ -144,7 +137,7 @@ public class EmbedOptions implements IHook {
                             buttonLayout.addView(copyButton);
 
                             Button pasteButton = new Button(context);
-                            pasteButton.setText(Utils.str(context, R.string.button_paste, "Paste"));
+                            pasteButton.setText(Utils.str(env.moduleContext(), R.string.button_paste, "Paste"));
                             pasteButton.setOnClickListener(new View.OnClickListener() {
                                 @Override
                                 public void onClick(View v) {
@@ -168,24 +161,24 @@ public class EmbedOptions implements IHook {
                             scrollView.addView(layoutModifyRequest);
 
                             AlertDialog.Builder builder = new AlertDialog.Builder(context)
-                                    .setTitle(Utils.str(context, R.string.modify_request, "Modify request"));
+                                    .setTitle(Utils.str(env.moduleContext(), R.string.modify_request, "Modify request"));
 
                             builder.setView(scrollView);
 
-                            builder.setPositiveButton(Utils.str(context, R.string.positive_button, "OK"), new DialogInterface.OnClickListener() {
+                            builder.setPositiveButton(Utils.str(env.moduleContext(), R.string.positive_button, "OK"), new DialogInterface.OnClickListener() {
                                 @Override
                                 public void onClick(DialogInterface dialog, int which) {
                                     String code = editText.getText().toString();
                                     if (!code.equals(script)) {
                                         prefs.edit().putString("encoded_js_modify_request", Base64.encodeToString(code.getBytes(), Base64.NO_WRAP)).commit();
-                                        Toast.makeText(context.getApplicationContext(), Utils.str(context, R.string.restarting, "Restarting"), Toast.LENGTH_SHORT).show();
+                                        Toast.makeText(context.getApplicationContext(), restartingText, Toast.LENGTH_SHORT).show();
                                         Process.killProcess(Process.myPid());
                                         context.startActivity(new Intent().setClassName(Constants.PACKAGE_NAME, "jp.naver.line.android.activity.SplashActivity"));
                                     }
                                 }
                             });
 
-                            builder.setNegativeButton(Utils.str(context, R.string.negative_button, "Cancel"), null);
+                            builder.setNegativeButton(Utils.str(env.moduleContext(), R.string.negative_button, "Cancel"), null);
 
                             builder.setOnDismissListener(new DialogInterface.OnDismissListener() {
                                 @Override
@@ -202,7 +195,7 @@ public class EmbedOptions implements IHook {
                                     LinearLayout.LayoutParams.WRAP_CONTENT);
                             params.topMargin = Utils.dpToPx(20, context);
                             button.setLayoutParams(params);
-                            button.setText(Utils.str(context, R.string.modify_request, "Modify request"));
+                            button.setText(Utils.str(env.moduleContext(), R.string.modify_request, "Modify request"));
 
                             button.setOnClickListener(new View.OnClickListener() {
                                 @Override
@@ -251,7 +244,7 @@ public class EmbedOptions implements IHook {
                             buttonLayout.setOrientation(LinearLayout.HORIZONTAL);
 
                             Button copyButton = new Button(context);
-                            copyButton.setText(Utils.str(context, R.string.button_copy, "Copy"));
+                            copyButton.setText(Utils.str(env.moduleContext(), R.string.button_copy, "Copy"));
                             copyButton.setOnClickListener(new View.OnClickListener() {
                                 @Override
                                 public void onClick(View v) {
@@ -264,7 +257,7 @@ public class EmbedOptions implements IHook {
                             buttonLayout.addView(copyButton);
 
                             Button pasteButton = new Button(context);
-                            pasteButton.setText(Utils.str(context, R.string.button_paste, "Paste"));
+                            pasteButton.setText(Utils.str(env.moduleContext(), R.string.button_paste, "Paste"));
                             pasteButton.setOnClickListener(new View.OnClickListener() {
                                 @Override
                                 public void onClick(View v) {
@@ -288,24 +281,24 @@ public class EmbedOptions implements IHook {
                             scrollView.addView(layoutModifyResponse);
 
                             AlertDialog.Builder builder = new AlertDialog.Builder(context)
-                                    .setTitle(Utils.str(context, R.string.modify_response, "Modify response"));
+                                    .setTitle(Utils.str(env.moduleContext(), R.string.modify_response, "Modify response"));
 
                             builder.setView(scrollView);
 
-                            builder.setPositiveButton(Utils.str(context, R.string.positive_button, "OK"), new DialogInterface.OnClickListener() {
+                            builder.setPositiveButton(Utils.str(env.moduleContext(), R.string.positive_button, "OK"), new DialogInterface.OnClickListener() {
                                 @Override
                                 public void onClick(DialogInterface dialog, int which) {
                                     String code = editText.getText().toString();
                                     if (!code.equals(script)) {
                                         prefs.edit().putString("encoded_js_modify_response", Base64.encodeToString(code.getBytes(), Base64.NO_WRAP)).commit();
-                                        Toast.makeText(context.getApplicationContext(), Utils.str(context, R.string.restarting, "Restarting"), Toast.LENGTH_SHORT).show();
+                                        Toast.makeText(context.getApplicationContext(), restartingText, Toast.LENGTH_SHORT).show();
                                         Process.killProcess(Process.myPid());
                                         context.startActivity(new Intent().setClassName(Constants.PACKAGE_NAME, "jp.naver.line.android.activity.SplashActivity"));
                                     }
                                 }
                             });
 
-                            builder.setNegativeButton(Utils.str(context, R.string.negative_button, "Cancel"), null);
+                            builder.setNegativeButton(Utils.str(env.moduleContext(), R.string.negative_button, "Cancel"), null);
 
                             builder.setOnDismissListener(new DialogInterface.OnDismissListener() {
                                 @Override
@@ -322,7 +315,7 @@ public class EmbedOptions implements IHook {
                                     LinearLayout.LayoutParams.WRAP_CONTENT);
                             params.topMargin = Utils.dpToPx(20, context);
                             button.setLayoutParams(params);
-                            button.setText(Utils.str(context, R.string.modify_response, "Modify response"));
+                            button.setText(Utils.str(env.moduleContext(), R.string.modify_response, "Modify response"));
 
                             button.setOnClickListener(new View.OnClickListener() {
                                 @Override
@@ -339,38 +332,38 @@ public class EmbedOptions implements IHook {
                         scrollView.addView(layout);
 
                         AlertDialog.Builder builder = new AlertDialog.Builder(context)
-                                .setTitle(Utils.str(context, R.string.options_title, "LIME"));
+                                .setTitle(Utils.str(env.moduleContext(), R.string.options_title, "LIME"));
 
                         builder.setView(scrollView);
 
-                        builder.setPositiveButton(Utils.str(context, R.string.positive_button, "OK"), new DialogInterface.OnClickListener() {
+                        builder.setPositiveButton(Utils.str(env.moduleContext(), R.string.positive_button, "OK"), new DialogInterface.OnClickListener() {
                             @Override
                             public void onClick(DialogInterface dialog, int which) {
                                 boolean optionChanged = false;
-                                for (int i = 0; i < limeOptions.options.length; ++i) {
+                                for (int i = 0; i < env.options.options.length; ++i) {
                                     Switch switchView = (Switch) layout.getChildAt(i);
-                                    if (limeOptions.options[i].checked != switchView.isChecked()) {
+                                    if (env.options.options[i].checked != switchView.isChecked()) {
                                         optionChanged = true;
                                     }
-                                    prefs.edit().putBoolean(limeOptions.options[i].name, switchView.isChecked()).commit();
+                                    prefs.edit().putBoolean(env.options.options[i].name, switchView.isChecked()).commit();
                                 }
 
                                 if (optionChanged) {
-                                    Toast.makeText(context.getApplicationContext(), Utils.str(context, R.string.restarting, "Restarting"), Toast.LENGTH_SHORT).show();
+                                    Toast.makeText(context.getApplicationContext(), restartingText, Toast.LENGTH_SHORT).show();
                                     Process.killProcess(Process.myPid());
                                     context.startActivity(new Intent().setClassName(Constants.PACKAGE_NAME, "jp.naver.line.android.activity.SplashActivity"));
                                 }
                             }
                         });
 
-                        builder.setNegativeButton(Utils.str(context, R.string.negative_button, "Cancel"), null);
+                        builder.setNegativeButton(Utils.str(env.moduleContext(), R.string.negative_button, "Cancel"), null);
 
                         builder.setOnDismissListener(new DialogInterface.OnDismissListener() {
                             @Override
                             public void onDismiss(DialogInterface dialog) {
-                                for (int i = 0; i < limeOptions.options.length; ++i) {
+                                for (int i = 0; i < env.options.options.length; ++i) {
                                     Switch switchView = (Switch) layout.getChildAt(i);
-                                    switchView.setChecked(limeOptions.options[i].checked);
+                                    switchView.setChecked(env.options.options[i].checked);
                                 }
                             }
                         });
@@ -378,7 +371,7 @@ public class EmbedOptions implements IHook {
                         AlertDialog dialog = builder.create();
 
                         Button button = new Button(context);
-                        button.setText(Utils.str(context, R.string.app_name, "LIME"));
+                        button.setText(Utils.str(env.moduleContext(), R.string.app_name, "LIME"));
                         FrameLayout.LayoutParams layoutParams = new FrameLayout.LayoutParams(
                                 FrameLayout.LayoutParams.WRAP_CONTENT,
                                 FrameLayout.LayoutParams.WRAP_CONTENT);
@@ -421,8 +414,8 @@ public class EmbedOptions implements IHook {
                             // Fallback: no wrappable parent (layout changed again) — add directly.
                             root.addView(button);
                         }
+                        return chain.proceed();
                     }
-                }
         );
     }
 }
