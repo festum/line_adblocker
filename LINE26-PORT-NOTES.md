@@ -99,6 +99,22 @@ Obfuscated targets for 26.18.2:
 TServiceClient base is `org.apache.thrift.o`, and the methods are swapped
 relative to older versions (`c` sends, `b` receives).
 
+Obfuscated targets for 26.20.0 (versionCode 262000117):
+
+| hook | 26.20.0 |
+|---|---|
+| USER_AGENT | `jj8.d#i` |
+| WEBVIEW_CLIENT | `oy2.t0#onPageFinished` |
+| MUTE_MESSAGE | `gk8.n1#a` |
+| ARCHIVE | `am3.a1#invokeSuspend` |
+| NOTIFICATION_READ | `gk8.s#b` |
+| REQUEST/RESPONSE | `org.apache.thrift.n#c` / `#b` |
+
+In 26.20.0 `org.apache.thrift.n` became the TServiceClient base and
+`org.apache.thrift.o` the factory interface. The Leger ad facade `k03.b` is
+gone, and so is the `bnb_timeline` bottom-bar tab id (`RemoveIcons` now skips
+missing tab ids instead of failing on the first one).
+
 `MARK_AS_READ` (`na3.e$d#run`) is still unported: `sendChatChecked` is now a
 coroutine rather than a `Runnable`.
 

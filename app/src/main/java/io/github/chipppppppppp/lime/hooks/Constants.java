@@ -14,24 +14,24 @@ public class Constants {
         }
     }
 
-    // Hook targets for LINE 26.18.2 (versionCode 261820153).
+    // Hook targets for LINE 26.20.0 (versionCode 262000117).
     // Obfuscated names change on every LINE release; re-locate them with jadx when updating.
 
-    // j53.b#k(): context-based builder producing "ANDROIDSECONDARY\t<ver>\tAndroid OS\t<os>"
-    static final HookTarget USER_AGENT_HOOK = new HookTarget("j53.b", "k");
-    // zw2.m0: WebViewClientCompat used by the in-app browser (holds IabWebViewCallbackImpl)
-    static final HookTarget WEBVIEW_CLIENT_HOOK = new HookTarget("zw2.m0", "onPageFinished");
-    // hs8.o1#a(cp8.b metadata, lm8.f muteType): writes the mute flag into outgoing message metadata
-    static final HookTarget MUTE_MESSAGE_HOOK = new HookTarget("hs8.o1", "a");
+    // jj8.d#i(Context): builder producing "ANDROIDSECONDARY\t<ver>\tAndroid OS\t<os>"
+    static final HookTarget USER_AGENT_HOOK = new HookTarget("jj8.d", "i");
+    // oy2.t0: WebViewClientCompat used by the in-app browser (holds IabWebViewCallbackImpl)
+    static final HookTarget WEBVIEW_CLIENT_HOOK = new HookTarget("oy2.t0", "onPageFinished");
+    // gk8.n1#a(bh8.b metadata, ke8.g muteType): writes the mute flag into outgoing message metadata
+    static final HookTarget MUTE_MESSAGE_HOOK = new HookTarget("gk8.n1", "a");
     // MARK_AS_READ_HOOK removed: na3.e$d#run no longer exists in 26.x.
     // PreventMarkAsRead uses REQUEST_HOOK instead.
     // MainChatDataManager$getUnarchivedChatDataListOrderedByLastMessage$2#invokeSuspend
-    static final HookTarget ARCHIVE_HOOK = new HookTarget("ei3.c1", "invokeSuspend");
-    // hs8.s#b(int, Continuation): receive-operation handler for NOTIFIED_READ_MESSAGE
-    static final HookTarget NOTIFICATION_READ_HOOK = new HookTarget("hs8.s", "b");
-    // org.apache.thrift.o: abstract TServiceClient base; c = sendBase(name, args), b = receiveBase(name, result)
-    static final HookTarget REQUEST_HOOK = new HookTarget("org.apache.thrift.o", "c");
-    static final HookTarget RESPONSE_HOOK = new HookTarget("org.apache.thrift.o", "b");
+    static final HookTarget ARCHIVE_HOOK = new HookTarget("am3.a1", "invokeSuspend");
+    // gk8.s#b(int, Continuation): receive-operation handler for NOTIFIED_READ_MESSAGE
+    static final HookTarget NOTIFICATION_READ_HOOK = new HookTarget("gk8.s", "b");
+    // org.apache.thrift.n: abstract TServiceClient base; c = sendBase(name, args), b = receiveBase(name, result)
+    static final HookTarget REQUEST_HOOK = new HookTarget("org.apache.thrift.n", "c");
+    static final HookTarget RESPONSE_HOOK = new HookTarget("org.apache.thrift.n", "b");
 
     // Non-obfuscated classes that moved packages between releases
     static final String IN_APP_BROWSER_ACTIVITY = "com.linecorp.line.iab.browser.impl.InAppBrowserActivity";
